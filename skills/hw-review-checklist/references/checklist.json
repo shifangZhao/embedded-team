@@ -1,0 +1,299 @@
+{
+  "version": "1.0.0",
+  "updated": "2026-10-22",
+  "note": "硬件审查清单知识库。每条 = id/类别/严重级别/检查项/判定方法(走 schematic-reader 查询或 hw-calc 计算)/依据。severity: must(必改)/should(待确认)/info(提示)。",
+  "categories": [
+    {
+      "id": "power",
+      "name": "电源树与去耦",
+      "items": [
+        {
+          "id": "power-decap-per-pin",
+          "severity": "must",
+          "check": "每个 IC 电源脚有本地去耦电容（100nF 级）",
+          "method": "schematic-reader: xnet --net <电源网> 拉全网节点，逐 comp 查容值数量；每个电源脚应有就近 100nF",
+          "basis": "去耦电容为开关瞬态提供本地电荷，走线电感与距离直接削弱作用；Henry Ott EMC Engineering 去耦章；Murata 应用笔记"
+        },
+        {
+          "id": "power-decap-bulk",
+          "severity": "must",
+          "check": "每个电源域入口有储能电容（4.7~10µF）",
+          "method": "schematic-reader: xnet 电源网，查域内是否有 µF 级电容；hw-calc: decap",
+          "basis": "100nF 管中频瞬态，域级储能管低频压降；两级配合覆盖频谱"
+        },
+        {
+          "id": "power-domain-isolation",
+          "severity": "must",
+          "check": "不同电压域无直连（3.3V/5V/1.8V 混接）",
+          "method": "schematic-reader: 对每个电源网 xnet，交叉检查成员器件引脚的电压归属；LDO/DCDC 输入输出网不得同名",
+          "basis": "电压域直连会过压损坏低压器件；电源树审查第一项"
+        },
+        {
+          "id": "power-regulator-io",
+          "severity": "should",
+          "check": "LDO/DCDC 输入输出电容按 datasheet 推荐值与 ESR 范围",
+          "method": "schematic-reader: comp <稳压器> 查输入输出脚所挂电容值，对照器件 datasheet 典型应用电路",
+          "basis": "LDO 输出电容容值/ESR 超范围会振荡（旧版 LDO 需一定 ESR）；DCDC 更敏感"
+        },
+        {
+          "id": "power-rail-seq",
+          "severity": "should",
+          "check": "多电源域有上电顺序约束时配置了时序控制（PGOOD/使能链）",
+          "method": "schematic-reader: 找 EN/PWRGD/RESET 网络连通，判断是否形成顺序链",
+          "basis": "IO 先于核心上电可能闩锁；多电源 MCU/SoC datasheet 有明确上电顺序要求"
+        }
+      ]
+    },
+    {
+      "id": "reset-boot",
+      "name": "复位与 BOOT",
+      "items": [
+        {
+          "id": "reset-source",
+          "severity": "must",
+          "check": "复位源明确：RC 上电复位有足够时间常数，或用专用复位芯片",
+          "method": "schematic-reader: xnet <复位网> 查 R/C 值或复位芯片型号；hw-calc: rc-settle 核建立时间",
+          "basis": "电源爬升慢于复位释放会导致跑飞；复位芯片 datasheet 给推荐 RC"
+        },
+        {
+          "id": "reset-filter",
+          "severity": "should",
+          "check": "复位脚有滤噪电容（典型 100nF）且靠近引脚",
+          "method": "schematic-reader: comp <MCU> 找 NRST 引脚网络，查所挂电容",
+          "basis": "复位脚高阻抗，干扰脉冲会误复位；多数 MCU datasheet 建议 NRST 挂 100nF"
+        },
+        {
+          "id": "boot-pins-defined",
+          "severity": "must",
+          "check": "BOOT/启动配置脚电平确定（不能悬空随机上电）",
+          "method": "schematic-reader: comp <MCU> 找 BOOT0/BOOT1/CFG 脚，xnet 查上/下拉电阻是否在位",
+          "basis": "BOOT 脚悬空随上电状态漂移，可能进系统 bootloader 而非用户程序"
+        },
+        {
+          "id": "boot-switch-accessible",
+          "severity": "info",
+          "check": "BOOT 选择如需现场换程序（跳线/按键）是否可操作",
+          "method": "schematic-reader: xnet BOOT 网，查跳线/拨码/测试点",
+          "basis": "量产烧录或救砖需要 BOOT 切换入口；设计遗漏则要拆器件"
+        }
+      ]
+    },
+    {
+      "id": "clock",
+      "name": "晶振与时钟",
+      "items": [
+        {
+          "id": "clock-xtal-cl",
+          "severity": "must",
+          "check": "晶振外接电容与标称 CL 匹配（±10%）",
+          "method": "schematic-reader: xnet 晶振网（XL1/XL2/OSC 类）查对地电容值；hw-calc: xtal-cl --cl <标称> --c1 <值> --c2 <值>",
+          "basis": "CL=(C1×C2)/(C1+C2)+Cstray；偏差大导致频偏或起振失败；晶振厂商应用手册通式"
+        },
+        {
+          "id": "clock-xtal-type",
+          "severity": "should",
+          "check": "晶振类型与 MCU 振荡器输入匹配（无源晶振 vs 有源振荡器）",
+          "method": "schematic-reader: comp 晶振位号，有源（4 脚带供电）还是无源（2 脚），对照 MCU OSC 引脚类型",
+          "basis": "有源振荡器输出只能接 OSC_IN；无源晶振不能驱动有源时钟输入（缺驱动）"
+        },
+        {
+          "id": "clock-rtc-32k",
+          "severity": "info",
+          "check": "32.768kHz 表晶负载电容更小（6~12.5pF），别与主晶振同值配置",
+          "method": "schematic-reader: xnet 32K 晶振网查电容值；hw-calc: xtal-cl",
+          "basis": "表晶 CL 典型 6~12.5pF，按主晶振 12pF+ 配置会跑慢"
+        }
+      ]
+    },
+    {
+      "id": "bus-can-rs485",
+      "name": "CAN / RS485 终端与偏置",
+      "items": [
+        {
+          "id": "can-term-120r",
+          "severity": "must",
+          "check": "CAN 总线两端有 120Ω 终端电阻（长线必须）",
+          "method": "schematic-reader: xnet CANH/CANL 网查终端电阻；短于 1m 板内连线可只用单端",
+          "basis": "特征阻抗失配引起反射；ISO 11898 要求双端 120Ω（线缆特征阻抗 120Ω）"
+        },
+        {
+          "id": "can-split-termination",
+          "severity": "info",
+          "check": "EMC 苛刻场合用分裂终端（2×60Ω + 对地 4.7nF）",
+          "method": "schematic-reader: xnet 终端网查是否分裂电容接地",
+          "basis": "分裂终端抑制共模辐射；TI/ADI CAN 应用笔记"
+        },
+        {
+          "id": "can-rs-pin",
+          "severity": "should",
+          "check": "CAN 收发器 RS/S 脚斜率控制电平确定（高速模式接地或电阻控制）",
+          "method": "schematic-reader: comp <收发器> 查 RS 脚网络",
+          "basis": "RS 悬空时斜率不定，速率受限或 EMC 差；TJA1050/SN65HVD230 datasheet"
+        },
+        {
+          "id": "rs485-ab-bias",
+          "severity": "must",
+          "check": "RS485 A/B 有失效保护偏置（A 上拉 B 下拉，或收发器内置 true fail-safe）",
+          "method": "schematic-reader: xnet A/B 网查偏置电阻；查收发器型号是否内置 fail-safe",
+          "basis": "无偏置时总线空闲差分电平不定，RX 输出随机跳变产生假字节"
+        }
+      ]
+    },
+    {
+      "id": "usb-interface",
+      "name": "USB 与高速接口",
+      "items": [
+        {
+          "id": "usb-dpdm-series",
+          "severity": "should",
+          "check": "USB DP/DM 串联电阻按 USB PHY 要求（部分 MCU 内置，外部不加）",
+          "method": "schematic-reader: xnet D+/D- 网查串联电阻与 ESD 器件；对照 MCU datasheet USB 章",
+          "basis": "重复串联电阻叠加眼图损伤；STM32 内置 1.5k 上拉无需外部"
+        },
+        {
+          "id": "usb-vbus-sense",
+          "severity": "should",
+          "check": "VBUS 检测分压正确（5V→3.3V 域）",
+          "method": "schematic-reader: xnet VBUS 网查分压电阻；hw-calc: divider",
+          "basis": "VBUS 5V 直入 3.3V IO 会过压；VBUS 未检测则无法识别插拔"
+        },
+        {
+          "id": "usb-shield",
+          "severity": "info",
+          "check": "USB 外壳地经 RC 或磁珠接信号地（单点）",
+          "method": "schematic-reader: xnet SHIELD/GND 网查连接方式",
+          "basis": "直接短接引入地环路噪声；Henry Ott EMC 实践"
+        }
+      ]
+    },
+    {
+      "id": "esd-protection",
+      "name": "ESD 与接口保护",
+      "items": [
+        {
+          "id": "esd-external-connector",
+          "severity": "must",
+          "check": "所有对外连接器信号线有 ESD 保护器件（TVS 阵列）",
+          "method": "schematic-reader: 列连接器（J/CN 前缀），每根对外信号 xnet 反查 TVS 位号；无器件标 must",
+          "basis": "人体模型 ±15kV 接触放电；无 TVS 首次插拔即损 IO；IEC 61000-4-2"
+        },
+        {
+          "id": "esd-placement",
+          "severity": "info",
+          "check": "TVS 靠近连接器放置（布局审查时核对）",
+          "method": "提示项：原理图阶段记录 TVS 位号，PCB 审查时确认位置",
+          "basis": "ESD 器件离连接器远，路径电感让钳位失效"
+        },
+        {
+          "id": "esd-rating-match",
+          "severity": "should",
+          "check": "TVS 工作电压覆盖信号电平（3.3V 信号用 3.3V 系 TVS，不是 5V 系）",
+          "method": "schematic-reader: comp TVS 位号，对照信号域电压",
+          "basis": "TVS 反向击穿电压低于信号电平会漏电/钳位误动作；高于则保护失效"
+        }
+      ]
+    },
+    {
+      "id": "io-config",
+      "name": "IO 配置与上下拉",
+      "items": [
+        {
+          "id": "io-unused-pins",
+          "severity": "should",
+          "check": "未用 IO 处理明确（浮空输入应配置下拉/模拟，或硬件接地定义）",
+          "method": "schematic-reader: comp <主控> 列全引脚 + erc --triage；datasheet 引脚总数 − 网表出现脚数 = 未用脚集合，逐个查处理方式",
+          "basis": "浮空输入增加功耗与 EMI 敏感度；MCU datasheet 未用脚处理章节"
+        },
+        {
+          "id": "io-i2c-pullup",
+          "severity": "must",
+          "check": "I2C 总线 SDA/SCL 有上拉且阻值与总线电容匹配",
+          "method": "schematic-reader: comp <主控> 找 SCL/SDA 引脚拿网名，xnet 查上拉；hw-calc: i2c-rp --bus <等级> --cb <估>",
+          "basis": "无上拉总线恒低；阻值过大上升沿超 tr；UM10204 Rp(max)=tr/(0.8473×Cb)"
+        },
+        {
+          "id": "io-spi-cs-idle",
+          "severity": "should",
+          "check": "SPI 片选 CS 默认态为高（上拉或推挽初始）",
+          "method": "schematic-reader: xnet CS 网查上拉",
+          "basis": "CS 浮空时总线干扰误选通，器件收到假命令"
+        },
+        {
+          "id": "io-fet-gate-pulldown",
+          "severity": "must",
+          "check": "功率 FET 栅极有下拉电阻（防上电期间浮通）",
+          "method": "schematic-reader: xnet 栅极网查对地电阻",
+          "basis": "上电时 MCU IO 高阻，FET 栅极浮空感应导通，半桥直通/负载误动作"
+        },
+        {
+          "id": "io-level-shift",
+          "severity": "must",
+          "check": "跨电压域 IO 有电平转换（1.8V↔3.3V↔5V）",
+          "method": "schematic-reader: 对每根跨域信号网检查两端器件 IO 电压耐受；无转换器件标 must",
+          "basis": "5V 驱动 1.8V IO 超绝对最大额定；3.3V 驱动 1.8V 器件常不满足 VIH（0.7×VDD）"
+        },
+        {
+          "id": "io-pin-conflict",
+          "severity": "must",
+          "check": "无两输出推挽直连（引脚冲突）",
+          "method": "schematic-reader: erc + xnet 交叉核对同一网上多器件引脚方向（输出+输出标 must）",
+          "basis": "推挽对推挽在电平相异时短路大电流"
+        }
+      ]
+    },
+    {
+      "id": "bom-refdes",
+      "name": "BOM 与位号一致性",
+      "items": [
+        {
+          "id": "bom-refdes-unique",
+          "severity": "must",
+          "check": "位号无重复",
+          "method": "schematic-reader: components 全量按 refdes 查重",
+          "basis": "位号重复导致 BOM 混乱与产线贴错"
+        },
+        {
+          "id": "bom-value-present",
+          "severity": "should",
+          "check": "每个器件有值/型号（value 或 MPN 非空）",
+          "method": "schematic-reader: components 筛 value/MPN 为空的位号",
+          "basis": "空值器件无法采购与焊接"
+        },
+        {
+          "id": "bom-variant-dns",
+          "severity": "info",
+          "check": "多 variant 设计的 DNS（不贴装）清单与预期一致",
+          "method": "schematic-reader: variants / vdns / vdiff；关键器件用 query_component 复核 dns 标志",
+          "basis": "vdns 清单可能少于实际 DNI 数（CIS variant-only 器件在 list 分组不带标志）"
+        }
+      ]
+    },
+    {
+      "id": "test-debug",
+      "name": "测量点与调试接口",
+      "items": [
+        {
+          "id": "debug-swd-present",
+          "severity": "must",
+          "check": "SWD/JTAG 调试口引出到连接器或测试点（SWCLK/SWDIO/GND/RESET）",
+          "method": "schematic-reader: comp <主控> 找 SWDIO/SWCLK 脚，xnet 查是否到连接器/排针",
+          "basis": "无调试口则首次烧录与后续救砖都需拆机"
+        },
+        {
+          "id": "debug-testpoints",
+          "severity": "info",
+          "check": "关键网络有测试点（电源轨、复位、总线）",
+          "method": "schematic-reader: components --type TP 对照关键网清单",
+          "basis": "无测试点排查要扎线，易短路"
+        },
+        {
+          "id": "debug-uart-exposed",
+          "severity": "info",
+          "check": "调试串口（TX/RX/GND）引出",
+          "method": "schematic-reader: xnet UART TX/RX 网查到排针/USB 桥",
+          "basis": "串口日志是现场排障第一入口"
+        }
+      ]
+    }
+  ]
+}

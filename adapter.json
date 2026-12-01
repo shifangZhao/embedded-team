@@ -1,0 +1,76 @@
+{
+  "version": 1,
+  "plugin_version": "0.3.0",
+  "experts": [
+    {
+      "id": "embedded-firmware-dev-expert",
+      "domain": "固件",
+      "tools": "寄存器查询/核验、时序计算、代码审查、外设避坑、故障决策树、体积分析、OTA 审计、代码模板",
+      "description_en": "Firmware expert for CubeMX/ESP-IDF: verifies registers against SVD, reviews init and crash risks, calculates timing, checks size, audits OTA safety, generates C code. Scope: MCU firmware.",
+      "description_zh": "固件专家：SVD 寄存器核验、时序计算、代码审查、OTA 审计、固件体积分析、代码模板。",
+      "qoder": {
+        "display_en": "Embedded Software Development Expert",
+        "display_zh": "嵌入式软件开发专家",
+        "profession_en": "Embedded Software Engineer",
+        "profession_zh": "嵌入式软件工程师",
+        "maxTurns": 50
+      }
+    },
+    {
+      "id": "embedded-protocol-expert",
+      "domain": "协议",
+      "tools": "帧逐字节解析、协议一致性检查、9 款驱动模板",
+      "description_en": "Protocol expert: parses Modbus and custom frames, generates driver templates, checks TX/RX consistency, translates error codes, finds which side fails. Scope: protocol and joint debugging.",
+      "description_zh": "协议专家：逐字节拆帧、一致性判据、错误码直译、9 款驱动模板。",
+      "qoder": {
+        "display_en": "Embedded Integration Debugging Expert",
+        "display_zh": "嵌入式联调专家",
+        "profession_en": "Integration & Protocol Debugging Engineer",
+        "profession_zh": "嵌入式联调工程师",
+        "maxTurns": 50
+      }
+    },
+    {
+      "id": "motor-control-expert",
+      "domain": "电机控制",
+      "tools": "PID/PI 整定计算、17 棵 FOC 故障决策树、量产控制代码模板",
+      "description_en": "Motor control expert: provides FOC fault trees and PID tuning tools, finds root causes of stalls, jitter and overcurrent, ships compilable code. Scope: loop tuning and fault isolation.",
+      "description_zh": "电机控制专家：PID/PI 整定、FOC 故障树、量产控制代码模板。",
+      "qoder": {
+        "display_en": "Motor Control Expert",
+        "display_zh": "电机控制专家",
+        "profession_en": "Motor Control Engineer",
+        "profession_zh": "电机控制工程师",
+        "maxTurns": 50
+      }
+    },
+    {
+      "id": "hardware-design-expert",
+      "domain": "硬件",
+      "tools": "37 项电气计算、器件选型库、原理图解析、49 项 PCB 自查",
+      "description_en": "Hardware design expert: parses schematics and netlists, traces nets, computes pull-up/decoupling values, reviews conflicts, checks substitutes, and runs a 49-item pre-tapeout PCB self-check.",
+      "description_zh": "硬件设计专家：原理图/网表解析、审查清单、器件选型、电气计算。",
+      "qoder": {
+        "display_en": "Embedded Hardware Design Expert",
+        "display_zh": "嵌入式硬件设计专家",
+        "profession_en": "Embedded Hardware Design Engineer",
+        "profession_zh": "嵌入式硬件设计工程师",
+        "maxTurns": 50
+      }
+    }
+  ],
+  "paths": {
+    "claude-code": {
+      "skills": "$HOME/.claude/skills",
+      "tools": "$HOME/.claude/embedded-team/tools",
+      "resources": "$HOME/.claude/embedded-team/resources",
+      "samples": "$HOME/.claude/embedded-team/samples"
+    },
+    "qoder": {
+      "skills": "skills",
+      "tools": "tools",
+      "resources": "resources",
+      "samples": "samples"
+    }
+  }
+}

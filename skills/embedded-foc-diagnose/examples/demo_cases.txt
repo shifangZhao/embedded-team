@@ -1,0 +1,52 @@
+/*
+ * FOC 故障诊断演示用例：一段"症状卡片"，配合 foc_trees.py 演示检索路径。
+ * 本文件不需要编译——它描述的症状分别命中十七棵决策树的典型入口。
+ *
+ * 症状 1（overcurrent 树 / oc-offset 节点）：
+ *   零电流时 ADC 偏置未标定 → 一转就报过流
+ *   演示：python scripts/foc_trees.py search "电机一转就过流"
+ *
+ * 症状 2（vibration-noise 树 / vb-lowspeed 节点）：
+ *   低速小电压死区占比大 → 一顿一顿爬行
+ *   演示：python scripts/foc_trees.py search "低速一顿一顿"
+ *
+ * 症状 3（sensorless 树 / sl-zero-speed 节点）：
+ *   反电动势∝转速，零速无信息源 → 观测器物理上无米下锅
+ *   演示：python scripts/foc_trees.py search "无感低速失效"
+ *
+ * 症状 4（fieldweakening-mtpa 树 / fw-torque-sag 节点）：
+ *   逆变器电压矢量余量耗尽 → 高速转矩发虚（先盯电压别盯电流）
+ *   演示：python scripts/foc_trees.py search "高速转矩发虚"
+ *
+ * 症状 5（power-stage 树 / ps-blowup 节点）：
+ *   自举电容没充满上管线性区过热 → 一上使能就炸管
+ *   演示：python scripts/foc_trees.py search "炸管 自举"
+ *
+ * 症状 6（encoder-align 树 / ea-eccentric 节点）：
+ *   磁编码器支架偏心 ±0.5mm → 周期性电流尖峰（机械伪装成电气）
+ *   演示：python scripts/foc_trees.py search "周期性电流尖峰 偏心"
+ *
+ * 症状 7（bus-braking 树 / bb-pumpup 节点）：
+ *   急减速再生能量倒灌 → 母线泵升过压告警、动作一抖一抖
+ *   演示：python scripts/foc_trees.py search "母线泵升 制动电阻"
+ *
+ * 症状 8（current-loop 树 / cl-unstable 节点）：
+ *   电感参数不准等效 Kp 放大四成 → 空载好加载振
+ *   演示：python scripts/foc_trees.py search "电流环失稳 加载振"
+ *
+ * 症状 9（param-id-drift 树 / pid-why 节点）：
+ *   LCR 实测只有估算值七成 → 死磕 PI 没用的真实故障原型
+ *   演示：python scripts/foc_trees.py search "参数辨识 电感不准"
+ *
+ * 症状 10（emc-functional-safety 树 / emc-radiation 节点）：
+ *   死区过长反向恢复振铃 91.9MHz → EMC 辐射超标（控制参数问题表现成 EMC）
+ *   演示：python scripts/foc_trees.py search "EMC 辐射超标"
+ *
+ * 症状 11（production-consistency 树 / pc-batch-variance 节点）：
+ *   器件离散 + 安装公差 → 量产十台十脾气
+ *   演示：python scripts/foc_trees.py search "量产一批有的抖有的好"
+ *
+ * 症状 12（startup-bringup 树 / sb-openloop-shake 节点）：
+ *   极对数/相序/采样方向 → 开环就狂抖（别动观测器和 PI）
+ *   演示：python scripts/foc_trees.py search "从零调试 开环狂抖"
+ */

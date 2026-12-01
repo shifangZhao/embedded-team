@@ -1,0 +1,1107 @@
+{
+  "schema": "etk-protocol-consistency/1.0",
+  "chapters": [
+    {
+      "id": "modbus",
+      "title": "Modbus RTU",
+      "source": "Modbus Application Protocol Specification V1.1b3 / Modbus over Serial Line V1.02；CSDN 问答 9851769 / 9243117；nfmconsulting.com Modbus troubleshooting；iotserva.com Modbus RTU troubleshooting",
+      "items": [
+        {
+          "id": "mb-crc-scope",
+          "title": "CRC 计算范围与字节序",
+          "check": "CRC-16/MODBUS（多项式 0xA001 反射、初值 0xFFFF、无异或输出）的计算范围必须含「从机地址+功能码+数据域」全部字节；结果低字节在前（低 byte 先发）",
+          "verdict": "范围漏了地址/功能码，或高低字节发反，从站必丢帧——这是『CRC 老错』第一大根因",
+          "both_sides": "两侧用同一帧 hex 各自算 CRC 对照；PC 端工具（Python crc16_modbus）算出的值与帧尾两字节比对",
+          "pitfall": "『对 PDU 算 CRC 不含地址』是讹传——RTU 帧的 CRC 覆盖地址字节在内",
+          "source": "Modbus over Serial Line V1.02；CSDN 问答 9851769",
+          "keywords": [
+            "crc",
+            "校验",
+            "字节序",
+            "低字节在前",
+            "0xa001"
+          ]
+        },
+        {
+          "id": "mb-crc-init",
+          "title": "CRC 初值与查表实现",
+          "check": "自实现 CRC 时初值必须 0xFFFF，查表索引不能偏移，缓冲区不能越界；查表法与逐位法结果必须一致",
+          "verdict": "初值没置 0xFFFF 或表索引错，帧尾 CRC 恒错，从站永远不应答",
+          "both_sides": "用标准测试向量校验实现：01 03 00 00 00 01 → CRC 84 0A（低字节在前）",
+          "source": "CSDN 问答 9851769（软件实现错误条目）",
+          "keywords": [
+            "crc",
+            "初值",
+            "查表",
+            "0xffff"
+          ]
+        },
+        {
+          "id": "mb-addr-0base1base",
+          "title": "寄存器地址 0 基 1 基换算",
+          "check": "文档写 40001 = 协议地址 0（功能码 03）；前导数字 0/1/3/4 表类型（线圈/离散输入/输入寄存器/保持寄存器），不是地址的一部分",
+          "verdict": "40001 当 40001 发 → 越界一个地址 → 从站回异常码 02（非法数据地址）；『读回的值差一位』多半也是这个",
+          "both_sides": "两侧对照寄存器表：文档编号 - 40001（或 -1）才是 PDU 地址；对不上就逐个寄存器试读",
+          "source": "nfmconsulting.com Modbus troubleshooting（0-based vs 1-based 条款）",
+          "keywords": [
+            "40001",
+            "0基1基",
+            "地址偏移",
+            "非法数据地址",
+            "寄存器地址"
+          ]
+        },
+        {
+          "id": "mb-addr-broadcast",
+          "title": "从站地址与广播帧",
+          "check": "请求帧第 0 字节是从机地址（1-247）；地址 0 是广播帧——从站不回复是正常行为",
+          "verdict": "『从站不响应』先看首字节是不是 0；再看从站实际站号是否与请求一致；0x03 填到地址位（想发站号 3 实发功能码当地址）也是高频手误",
+          "both_sides": "抓帧看第 0 字节；从站侧读自己的站号配置",
+          "source": "CSDN 博客 164452341（从站不响应排查顺序）；iotserva.com",
+          "keywords": [
+            "从站地址",
+            "广播",
+            "不响应",
+            "站号"
+          ]
+        },
+        {
+          "id": "mb-frame-gap",
+          "title": "RTU 帧间隔 t3.5 与字符间隔 t1.5",
+          "check": "帧间静默 ≥3.5 字符时间（9600bps 约 4ms；>19200bps 用固定值 1.75ms）；帧内字符间隔 >1.5 字符时间即判帧结束",
+          "verdict": "主站轮询太快 → 从站把新请求当上一帧的延续 → CRC 错；从站响应中途停顿 >1.5 字符 → 主站把后半截当新帧 → 校验失败",
+          "both_sides": "串口分析仪看帧间隔时间戳；UART 接收超时必须设在 t1.5 与 t3.5 之间",
+          "source": "Modbus over Serial Line V1.02；industrialmonitordirect.com（timing 参数表）",
+          "keywords": [
+            "帧间隔",
+            "3.5字符",
+            "t3.5",
+            "t1.5",
+            "静默",
+            "超时"
+          ]
+        },
+        {
+          "id": "mb-serial-params",
+          "title": "串口参数四件套一致性",
+          "check": "波特率/数据位/停止位/校验位两侧必须一致；RTU 默认 8-E-1（偶校验），不少设备出厂 8-N-1",
+          "verdict": "校验位不一致（主站 N 从站 E）→ 从站认为每帧 CRC 都错；波特率偏差 >2% → 采样点漂移、字节错位（0x03 被解成 0x83）",
+          "both_sides": "两侧各查一遍串口配置；示波器量实际位宽对照理论值",
+          "source": "CSDN 博客 164452341；ask.csdn 9243117",
+          "keywords": [
+            "波特率",
+            "校验位",
+            "停止位",
+            "8e1",
+            "8n1",
+            "串口参数"
+          ]
+        },
+        {
+          "id": "mb-exception-codes",
+          "title": "异常响应码语义（功能码 0x80+）",
+          "check": "功能码最高位置 1 = 异常响应；01=非法功能（查从站支持的指令集）、02=非法数据地址（对照寄存器表，注意 0 基 1 基）、03=非法数据值（值超范围/数量为 0）、04=从站故障",
+          "verdict": "异常码是『从站收到了但拒绝』，不是没收到——按码对表定位，别往接线/波特率方向查",
+          "both_sides": "抓响应帧第 2 字节（0x83/0x84 等）与第 3 字节（异常码）查表",
+          "source": "Modbus Application Protocol V1.1b3 第 7 章（error_codes/modbus_exception.json 同源）",
+          "keywords": [
+            "异常码",
+            "0x02",
+            "0x03",
+            "非法功能",
+            "非法地址",
+            "异常响应"
+          ]
+        },
+        {
+          "id": "mb-485-direction",
+          "title": "RS485 半双工方向切换时序",
+          "check": "DE 拉低必须在 UART TC（发送完成）标志置位之后，且留 ≥1.5 字符时间；切换过早 → 末字节截断；响应侧 DE 拉高过晚 → 丢首字节",
+          "verdict": "『收到的帧少一个字节』『响应帧首字节丢了』先查方向控制时序，不是先怀疑对端",
+          "both_sides": "示波器同时抓 TX 末位下降沿与 DE 下降沿，量时间差",
+          "source": "ebyteiot.com RS485 troubleshooting；ask.csdn 9757357；hqwc.cn 1405113",
+          "keywords": [
+            "rs485",
+            "de",
+            "re",
+            "方向切换",
+            "半双工",
+            "丢首字节",
+            "截断",
+            "tc标志"
+          ]
+        },
+        {
+          "id": "mb-rx-binary-safe",
+          "title": "二进制流不能用文本方式接收",
+          "check": "Modbus RTU 是二进制协议，任何字节（含 0x00/0xFF/0x0D）都可能是有效数据；接收逻辑禁止用『收到某字节当结束符』『按行解析』『strlen 求长度』",
+          "verdict": "用 0x0D/0x00 当帧结束 → 数据域出现该字节就被截断 → CRC 必错；唯一正确的帧结束判定是 t3.5 静默",
+          "both_sides": "代码审查接收路径：是否有按行/按结束符的处理；缓冲区是否按长度字段消费",
+          "source": "CSDN 博客 164452341（隐蔽情况条款）；devpress UART 帧解析（strlen 条款）",
+          "keywords": [
+            "二进制",
+            "结束符",
+            "strlen",
+            "按行",
+            "0x00",
+            "截断"
+          ]
+        },
+        {
+          "id": "mb-word-order",
+          "title": "32 位值双寄存器字序",
+          "check": "Modbus 规范不定义多寄存器值的字序——32 位浮点/整数可能高字在前或低字在前（Big-endian / Little-endian / 字交换 / 字节交换四种组合）",
+          "verdict": "『读回的值差 65536 倍/数值怪异/浮点乱码』九成是字序；与设备显示值对照换算验证",
+          "both_sides": "已知物理量（如 50.0Hz）读双寄存器，四种字序各解一遍对上哪个",
+          "source": "nfmconsulting.com（word order 条款）；iotserva.com（wrong numbers 条款）",
+          "keywords": [
+            "字序",
+            "32位",
+            "浮点",
+            "word swap",
+            "高低字",
+            "大小端"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "at",
+      "title": "AT 指令（ESP-AT / 蜂窝模组通用）",
+      "source": "Espressif ESP-AT FAQ（docs.espressif.com v3.x）；esp8266at 驱动 common_pitfalls；合宙 Air724 AT 手册；Quectel 论坛 8994；error_codes/at_common.json 同源",
+      "items": [
+        {
+          "id": "at-terminator",
+          "title": "指令结尾必须 \\r\\n",
+          "check": "每条 AT 指令以回车换行（\\r\\n）结尾；只发 \\n 或不带结尾 → 模组不响应或报 ERROR",
+          "verdict": "『发了 AT 没反应』十有八九是结尾符；串口助手要勾选『发送新行』",
+          "both_sides": "抓 TX 字节流确认结尾是 0D 0A",
+          "source": "Espressif ESP-AT FAQ（terminator 条款）；CSDN 博客 165077955",
+          "keywords": [
+            "at",
+            "回车",
+            "\\r\\n",
+            "terminator",
+            "没反应",
+            "新行"
+          ]
+        },
+        {
+          "id": "at-busy-serial",
+          "title": "busy p... 语义与串行处理",
+          "check": "AT 指令串行处理，一条未完成时下一条输入会被回 busy p... 或 ERROR；收到 busy 后该条指令无效需重发；上一条完成后才发下一条",
+          "verdict": "连续快速发指令被吞不是模组坏了，是时序——每步等 OK/ERROR 再走下一步（at_sequence 的 PASS/FAIL/TIMEOUT 逐步断言就是为此）",
+          "both_sides": "MCU 侧驱动必须按『发指令→等响应→再发下一条』状态机写",
+          "source": "Espressif ESP-AT FAQ（busy 条款）；mcu-debug-mcp at_sequence 文档",
+          "keywords": [
+            "busy",
+            "串行",
+            "连续发",
+            "吞指令",
+            "重发"
+          ]
+        },
+        {
+          "id": "at-cipsend-flow",
+          "title": "CIPSEND 流程：等 > 提示符再发数据",
+          "check": "AT+CIPSEND 返回 > 提示符后才发数据；未等 > 就发 → 数据被当指令解析丢掉；返回 busy p.. → 重发数据",
+          "verdict": "『CIPSEND 丢数据/只发出一半』先查是否等了 > 再发；长度参数与实际发送字节数必须严格一致（多/少/含 CR LF 都 ERROR）",
+          "both_sides": "抓交互时序：SEND 命令 → > → data → SEND OK / SEND FAIL",
+          "source": "Espressif 论坛 t=6512（CIPSEND ERROR 案例）；ESP-AT FAQ；ask.csdn 9535497（QISEND 同构问题）",
+          "keywords": [
+            "cipsend",
+            "qisend",
+            ">",
+            "提示符",
+            "丢数据",
+            "send fail",
+            "长度"
+          ]
+        },
+        {
+          "id": "at-escape-hexmode",
+          "title": "转义字符与 hex 模式",
+          "check": "AT 指令中的特殊字符（引号/逗号/反斜杠）需按转义语法；二进制数据发送用 AT+CIPMODE=1 透传或 hex 模式指令，文本模式发二进制必出错",
+          "verdict": "密码含逗号/引号连不上 AP、二进制 payload 被改写，都是转义/模式问题",
+          "both_sides": "对照所用固件版本的 AT 指令手册转义规则；确认收发两侧对文本/hex 模式理解一致",
+          "source": "Espressif ESP-AT FAQ（special characters 条款）",
+          "keywords": [
+            "转义",
+            "hex模式",
+            "透传",
+            "cipmode",
+            "特殊字符",
+            "引号"
+          ]
+        },
+        {
+          "id": "at-cme-table",
+          "title": "+CME ERROR 蜂窝域错误码",
+          "check": "+CME ERROR 后的数字按 3GPP TS 27.007 对表：10=SIM 未插、11=SIM PIN、13=SIM 故障、30=无网络服务、31=网络超时……先 AT+CMEE=1 打开数字错误码上报",
+          "verdict": "注网失败先看 CME 码：SIM 类（10-18）查卡，30/31 类查天线信号与频段，别急着换模块",
+          "both_sides": "两侧同一套码表（error_code_lookup cme 表）；CMEE 模式两侧一致（0 禁用/1 数字/2 冗长）",
+          "source": "3GPP TS 27.007（error_codes/cme.json 同源）；合宙 Air724 AT 手册 CME 表",
+          "keywords": [
+            "cme",
+            "27.007",
+            "sim",
+            "注网",
+            "cmee",
+            "错误码"
+          ]
+        },
+        {
+          "id": "at-cme-cmee-off",
+          "title": "CME 错误码上报被禁用",
+          "check": "默认 CMEE=0 时所有失败只回 ERROR 不回 +CME ERROR 数字码——诊断前先发 AT+CMEE=1；不同厂商固件对未支持指令统一回 ERROR（区分『指令不支持』vs『执行失败』要查该型号指令手册）",
+          "verdict": "『只回 ERROR 不知道哪错了』= CMEE 没开；『查邻区信息报 ERROR』= 该型号固件不支持此指令（Quectel EC800 案例），换支持的指令而非反复重发",
+          "both_sides": "两侧固件版本与指令支持表对照；CMEE 模式设为一致",
+          "source": "合宙 Air724 AT 手册（+CMEE 取值 0/1/2）；Quectel 论坛 8994（EC800 指令不支持案例）",
+          "keywords": [
+            "cmee",
+            "error",
+            "指令不支持",
+            "固件版本",
+            "冗长"
+          ]
+        },
+        {
+          "id": "at-sim-state",
+          "title": "SIM 卡状态链",
+          "check": "SIM 状态按序排查：未插（CME 10）→ PIN 锁（11/12 需 PIN/PUK 解锁）→ 故障（13）→ 欠费停机（能读卡但不注网，CREG 0,2/0,3）→ 频段不支持；AT+CPIN? / AT+CREG? / AT+COPS? 三连定位",
+          "verdict": "『注不上网』先分卡的问题还是网的问题：CPIN READY + CREG 搜索中 = 网侧（天线/APN/欠费）；CPIN 就报错 = 卡侧",
+          "both_sides": "两侧按同一状态链排查；APN 配置对照运营商要求",
+          "source": "ask.csdn 9089169（SIM 状态表）；合宙 Air724 手册 CME 表；error_codes/cme.json",
+          "keywords": [
+            "sim",
+            "cpin",
+            "pin",
+            "puk",
+            "欠费",
+            "apn",
+            "注网",
+            "creg"
+          ]
+        },
+        {
+          "id": "at-creg-flow",
+          "title": "蜂窝注网状态机顺序",
+          "check": "上电后顺序：AT 握手 → AT+CPIN?（SIM 就绪）→ AT+CSQ（信号 ≥-90dBm）→ AT+CREG?（注册 0,1）→ AT+CGATT?（附着 1）→ AT+QIACT/CIICR（激活 PDP 拿 IP）；前一步没过不进下一步",
+          "verdict": "跳步发数据指令（QISEND/CIICR 报 ERROR）多半是前序状态没就绪；RT-Thread 等系统启动太快时序倒挂也是同因",
+          "both_sides": "逐条状态查询，卡在哪步按哪步的码表查",
+          "source": "ask.csdn 9535497（CGATT/QIACT 前置链）；hqwc.cn 1359008（AIR724 断电重启状态机案例）",
+          "keywords": [
+            "注网",
+            "cgatt",
+            "creg",
+            "csq",
+            "qiact",
+            "ciicr",
+            "状态机",
+            "附着"
+          ]
+        },
+        {
+          "id": "at-ipd-frame",
+          "title": "IPD 接收帧解析",
+          "check": "模组下行数据以 +IPD,<len>:<data> 封装（ESP-AT）或 +QIURC: \"recv\"（Quectel）；解析必须按 len 精确消费 data，不能按行/按结束符",
+          "verdict": "二进制数据里含 \\r\\n 时按行解析会截断；len 与实际消费不一致会污染后续 URC",
+          "both_sides": "对照 esp8266at 驱动的 IPD 双格式解析（纯函数已验证）；两侧 len 语义一致",
+          "source": "esp8266at 驱动 meta.json（IPD 双格式解析 Python 交叉验证通过）；error_codes/at_common.json",
+          "keywords": [
+            "ipd",
+            "接收",
+            "urc",
+            "len",
+            "二进制",
+            "下行"
+          ]
+        },
+        {
+          "id": "at-wifi-state",
+          "title": "WiFi 状态上报链",
+          "check": "WIFI CONNECTED → WIFI GOT IP 两态缺一不可；WIFI DISCONNECT 是断链事件；CONNECTED 但没 GOT IP 时发网络指令必失败",
+          "verdict": "『连上 AP 却发不出数据』= 停在 CONNECTED 没拿 IP（DHCP 问题/信号弱）；断链后应用层要识别 DISCONNECT 事件重置状态机",
+          "both_sides": "两侧状态机对 WIFI 三态的处理都要有；SYSMSG=4 可开断链主动上报",
+          "source": "error_codes/at_common.json（WIFI CONNECTED/GOT IP/DISCONNECT 条目）；Espressif ESP-AT FAQ（SYSMSG 条款）",
+          "keywords": [
+            "wifi",
+            "got ip",
+            "disconnect",
+            "dhcp",
+            "断链",
+            "状态"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "frame",
+      "title": "自定义二进制帧",
+      "source": "mcu-debug-mcp frame_parse（G08）实现；CSDN 博客 165077955 / 165135020 / 100251066；devpress UART 帧解析",
+      "items": [
+        {
+          "id": "fr-length-field",
+          "title": "长度字段不能省",
+          "check": "帧格式必须含长度字段（帧头+长度+数据+校验）；只靠帧尾切包时，数据域出现帧尾字节即误判，二进制数据几乎必踩",
+          "verdict": "『偶尔解析错位』的帧协议九成没有长度字段；有了长度字段，粘包也能正确切分",
+          "both_sides": "两侧协议文档核对：长度字段的位置/字节数/是否含自身/是否含校验字节",
+          "source": "CSDN 博客 165077955（长度字段别省条款）",
+          "keywords": [
+            "长度字段",
+            "帧尾",
+            "切包",
+            "协议设计"
+          ]
+        },
+        {
+          "id": "fr-len-semantic",
+          "title": "长度字段口径三问",
+          "check": "长度字段语义必须两侧一致：① 含不含帧头 ② 含不含长度字段自身 ③ 含不含校验字节（★mcu-debug-mcp frame_parse 约定：校验字节不计入长度字段）",
+          "verdict": "『CRC 老错』+『偶尔短一两个字节』= 两侧长度口径差一个成员；解析错位随之而来",
+          "both_sides": "两侧各写一句『LEN = ？？到？？」的注释对照；用最小帧（只有 1 字节数据）实测验证口径",
+          "source": "mcu-debug-mcp server.py frame_parse 文档（★校验字节不计入长度字段）；devpress UART 帧解析（LEN 定义先讲清楚）",
+          "keywords": [
+            "长度口径",
+            "含头",
+            "含校验",
+            "len",
+            "语义"
+          ]
+        },
+        {
+          "id": "fr-stick-half",
+          "title": "粘包与半包处理",
+          "check": "接收侧必须状态机凑帧：粘包（一次收到多帧）按帧格式逐帧消费、余量留缓冲区；半包（一帧收一半）暂存等剩余；禁止在中断里把不足一帧当坏帧丢弃",
+          "verdict": "『数据率高就大量丢帧』= 半包被丢弃；『两帧并一帧解析』= 无状态机直接处理缓冲区",
+          "both_sides": "代码审查：解析是否状态机化、失败是否复位到 WAIT_HEADER、有无超时复位",
+          "source": "CSDN 博客 165135020（状态机凑帧）；bbs.csdn 100251066（粘包场景与状态机卡死）",
+          "keywords": [
+            "粘包",
+            "半包",
+            "状态机",
+            "凑帧",
+            "丢帧",
+            "复位"
+          ]
+        },
+        {
+          "id": "fr-sync-resync",
+          "title": "帧头失步重同步",
+          "check": "解析器遇到非法帧必须逐字节前移重新找帧头（跳过噪声字节），而不是丢弃整个缓冲区；帧头选不常出现的双字节组合（如 0xAA 0x55）提高自同步能力",
+          "verdict": "上电瞬间/干扰造成的噪声字节在帧头前，若不重同步则后面所有合法帧全部解析失败",
+          "both_sides": "测试用例必须含『噪声+合法帧』场景（noise_then_valid）；两侧帧头定义一致",
+          "source": "devpress UART 帧解析（noise_then_valid 条款）；bbs.csdn 100251066（帧头校验解决粘包）",
+          "keywords": [
+            "帧头",
+            "失步",
+            "重同步",
+            "噪声",
+            "aa55",
+            "自同步"
+          ]
+        },
+        {
+          "id": "fr-checksum-scope",
+          "title": "校验算法选择与覆盖范围",
+          "check": "和校验（sum8）只防随机单字节错，不防字节交换；CRC16 才能防突发；校验覆盖范围（哪些字节进校验）两侧文档必须写死",
+          "verdict": "校验总不过但两侧算法『看起来一样』→ 覆盖范围差一个字段（如一方把长度算进去另一方没算）",
+          "both_sides": "用同一测试向量在两侧各算一遍；覆盖范围逐字段对照",
+          "source": "CSDN 博客 165077955（校验算法升级路径）；mcu-debug-mcp frame_parse（sum8/crc16_modbus 选项）",
+          "keywords": [
+            "校验",
+            "sum8",
+            "crc16",
+            "覆盖范围",
+            "算法"
+          ]
+        },
+        {
+          "id": "fr-binary-no-str",
+          "title": "禁止字符串函数处理二进制帧",
+          "check": "strlen/memcpy(按 strlen)/strcmp 一律禁止用于二进制协议；长度用显式字段，复制按长度值",
+          "verdict": "payload 含 0x00 时 strlen 提前截断 → 长度错 → 校验错 → 丢帧，链条四连",
+          "both_sides": "代码审查二进制路径有无 str* 函数混入",
+          "source": "devpress UART 帧解析（二进制协议不用 strlen）",
+          "keywords": [
+            "strlen",
+            "0x00",
+            "字符串",
+            "二进制",
+            "长度"
+          ]
+        },
+        {
+          "id": "fr-endian",
+          "title": "多字节字段字节序约定",
+          "check": "帧内多字节字段（16/32 位值）大端或小端必须在协议文档写死；MCU 内存序（小端）≠ 线序，发送前要显式转换",
+          "verdict": "『值差 256 倍/位翻转感』= 字节序没约定或没转换；两侧各自按内存序直发直收就会对不上",
+          "both_sides": "协议文档标明每字段的字节序；用已知值（如 0x1234）实测对端解出什么",
+          "source": "industrialmonitordirect.com CAN 帧结构（Intel/Motorola 字节序条款）；electricalflux.com（endianness MSB/LSB）",
+          "keywords": [
+            "字节序",
+            "大端",
+            "小端",
+            "0x1234",
+            "高低字节"
+          ]
+        },
+        {
+          "id": "fr-encoding",
+          "title": "字符编码与转义（文本透传）",
+          "check": "透传中文/特殊字符时两侧编码必须一致（GBK vs UTF-8）；AT 文本模式 vs hex 模式的转义规则必须核对；帧定界符不能出现在业务数据里（或转义）",
+          "verdict": "『中文透传乱码』= 编码不一致；『偶发解析错位』= 业务数据撞了定界符没转义",
+          "both_sides": "用固定测试串（含中文/引号/换行）两侧各发一遍比对字节流",
+          "source": "ask.csdn 10045515（NMEA 4.1 UTF-8 条款类比）；ESP-AT FAQ（转义字符）",
+          "keywords": [
+            "编码",
+            "gbk",
+            "utf-8",
+            "乱码",
+            "转义",
+            "透传",
+            "定界符"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nmea",
+      "title": "NMEA 0183（GPS/北斗）",
+      "source": "ask.csdn 10045515 / 9019810；industrialmonitordirect.com NMEA 解析（故障对照表）；mcu-debug-mcp nmea_parse 实现",
+      "items": [
+        {
+          "id": "nm-xor-scope",
+          "title": "XOR 校验范围",
+          "check": "校验 = $ 与 * 之间所有字符逐字节异或（不含 $ 和 * 本身）；结果两位大写十六进制",
+          "verdict": "XOR 范围含了 $ 或 * → 每帧校验都失败；『每帧都有校验错』先查范围再查线路",
+          "both_sides": "取一条完整语句手动 XOR 验证；两侧解析器用同一语句对拍",
+          "source": "ask.csdn 10045515 / 9019810；mcu-debug-mcp _nmea_xor 实现",
+          "keywords": [
+            "nmea",
+            "xor",
+            "校验",
+            "$",
+            "*",
+            "范围"
+          ]
+        },
+        {
+          "id": "nm-ddmm",
+          "title": "坐标格式 ddmm.mmmm",
+          "check": "NMEA 纬度是 ddmm.mmmm（度分），不是十进制度；换算 = dd + mm.mmmm/60，再按半球字母 N/S/E/W 加符号",
+          "verdict": "『坐标差 100 倍/小数点怪』= 把 ddmm.mmmm 当 dd.ddddd 解；纬经度互换 = 语句字段位取错（GGA 当 RMC 解）",
+          "both_sides": "用已知定位点人工换算对照；语句头严格比对前 7 字符而非前缀",
+          "source": "industrialmonitordirect.com（ddmm.mmmm 混淆条款 / 纬经度颠倒条款）；mcu-debug-mcp _nmea_deg 实现",
+          "keywords": [
+            "ddmm",
+            "度分",
+            "坐标",
+            "gga",
+            "rmc",
+            "十进制"
+          ]
+        },
+        {
+          "id": "nm-valid-flag",
+          "title": "有效性标志（A/V）必须判",
+          "check": "RMC/GGA 的状态字段 A=有效 V=无效；V 时应冻结上次好值并告警，不能拿 0.0 或旧值当新值",
+          "verdict": "『位置冻结不动/速度为零』= 卫星丢了但 V 标志没判；零速度本身是合法值，会触发误判关停",
+          "both_sides": "应用层检查状态字段处理逻辑；测试用例含 V 帧场景",
+          "source": "industrialmonitordirect.com（void 时降级条款 / 位置冻结条款）",
+          "keywords": [
+            "av",
+            "有效",
+            "无效",
+            "冻结",
+            "rmc",
+            "状态"
+          ]
+        },
+        {
+          "id": "nm-talkers",
+          "title": "Talker ID 与语句掩码",
+          "check": "同一语句由不同星座发出时 talker ID 不同（GP/BD/GN/GA）；多星座输出时同一信息会有多条（GPGGA+BDGGA），按 GN 统一或按 talker 过滤，别重复计入",
+          "verdict": "『位置跳变/速度双份』= 多星座语句重复解析；『解析不到语句』= 只认 GP 前缀而模块输出 GN",
+          "both_sides": "抓原始流看 talker 前缀；两侧过滤规则一致",
+          "source": "mcu-debug-mcp _NMEA_TALKERS 表；industrialmonitordirect.com（语句掩码条款）",
+          "keywords": [
+            "talker",
+            "gp",
+            "gn",
+            "bd",
+            "多星座",
+            "重复",
+            "语句掩码"
+          ]
+        },
+        {
+          "id": "nm-boot-noise",
+          "title": "冷启动调试信息混入",
+          "check": "模组冷启动前 10-30 秒可能在 NMEA 流里混入非标准调试串（如 GPS INIT OK）；解析器必须有帧同步状态机 + 超时重同步，跳过非 $ 开头内容",
+          "verdict": "『上电后偶尔解析全挂』= boot 信息破坏帧边界；之后自恢复 = 噪声过了",
+          "both_sides": "测试用例含『调试串+NMEA 混流』；两侧同步策略一致",
+          "source": "ask.csdn 10045515（bootloader 输出混入条款）",
+          "keywords": [
+            "冷启动",
+            "调试信息",
+            "混入",
+            "同步",
+            "噪声"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ble",
+      "title": "BLE 连接、配对与配网",
+      "source": "Nordic DevZone 71735 / 15467 / 93515；mfbz.cn BLE 错误码 0x08-0x3E 指南；devpress.csdn 155354737；蓝牙 SIG GAP/GATT 广播与配对规范；ESP-IDF 配网示例",
+      "items": [
+        {
+          "id": "ble-conn-params",
+          "title": "连接参数协商范围",
+          "check": "连接间隔 ≥7.5ms（BLE 规范底线），典型 IoT 20-50ms；supervision timeout ≥ 连接间隔×(slave_latency+1)×2；从机请求更新参数走 L2CAP，主机可拒绝——请求被拒后维持主机默认值（常见 48.75ms）",
+          "verdict": "『要 7.5ms 实际跑 48.75ms、数据变慢』= 请求被拒后没处理失败分支（disconnect_on_fail / update_timeout_handler 是否触发）；不是手机坏了",
+          "both_sides": "抓 sniffer 看实际生效参数；两侧 min/max/latency/timeout 期望值对照",
+          "source": "Nordic DevZone 15467（7.5ms 协商失败回落 48.75ms 案例）",
+          "keywords": [
+            "连接间隔",
+            "7.5ms",
+            "48.75",
+            "协商",
+            "conn params",
+            "supervision timeout"
+          ]
+        },
+        {
+          "id": "ble-mtu-flow",
+          "title": "MTU 协商的平台差异",
+          "check": "iOS 主机总是主动发 MTU 请求（如 185）；Android ≥5.0 才支持应用层请求 MTU，且不主动发——从机侧主动请求 MTU 在部分平台会被拒或挂起",
+          "verdict": "『iOS 能跑 Android 收不全』= Android 没发 MTU 请求还按大 MTU 发包；从机别在 on_connected 里无脑请求 MTU",
+          "both_sides": "两侧各自确认 MTU 生效值（read MTU 原语）；兼容旧 Android 时按 23 字节默认 MTU 设计协议",
+          "source": "Nordic DevZone 71735（iOS/Android MTU 平台差异案例）",
+          "keywords": [
+            "mtu",
+            "协商",
+            "ios",
+            "android",
+            "185",
+            "23字节"
+          ]
+        },
+        {
+          "id": "ble-disconnect-reason",
+          "title": "断连原因码定位",
+          "check": "HCI 断连 reason 码必须先查再动手：0x08=连接超时（射频/参数）、0x13=远端主动断、0x28=instant passed（时敏事件错过）、0x3B=间隔不可接受、0x05/0x3D=认证失败/MIC 错（密钥问题）",
+          "verdict": "『频繁断开』先抓 reason 码分方向：0x08 往射频/参数查、0x13 看对端代码、0x05/0x3D 查配对密钥存储，方向完全不同",
+          "both_sides": "两侧日志都要打 reason 码；sniffer 抓断连瞬间空口包",
+          "source": "mfbz.cn BLE 0x08-0x3E 指南；Nordic DevZone 93515（reason 0x28 案例）",
+          "keywords": [
+            "断连",
+            "reason",
+            "0x08",
+            "0x13",
+            "0x28",
+            "0x3b",
+            "0x3d",
+            "hci"
+          ]
+        },
+        {
+          "id": "ble-pairing-keys",
+          "title": "配对模式与密钥一致性",
+          "check": "配对模式（Just Works/Passkey/OOB）两侧必须一致；LTK 分发后要持久化——一侧重连用旧 LTK 另一侧已删（重新配对）→ MIC 错/认证失败",
+          "verdict": "0x05/0x3D 且重装 app/删除绑定后恢复 = 密钥不同步；两侧配对模式与密钥存储策略对照",
+          "both_sides": "删绑定重配对能恢复 → 是密钥问题不是射频问题；sniffer 抓 pairing 流程看 feature exchange",
+          "source": "mfbz.cn（0x05/0x3D 条款）；Nordic DevZone 93515（pairing failure 案例）",
+          "keywords": [
+            "配对",
+            "ltk",
+            "mic",
+            "just works",
+            "passkey",
+            "绑定",
+            "密钥"
+          ]
+        },
+        {
+          "id": "ble-tx-complete",
+          "title": "连续发送必须等 TX complete",
+          "check": "连续 notify/write 无缓冲机制时必须等 BLE_GATTS_EVT_HVN_TX_COMPLETE（或 SDK 缓冲计数）再发下一包，否则包堆积触发断连",
+          "verdict": "『发几包就断』= 发送不刹车；加大缓冲只是推迟，正确做法是流控",
+          "both_sides": "代码审查发送路径有无 tx complete 等待；两侧缓冲深度约定一致",
+          "source": "devpress.csdn 155354737（未等确认致断开条款）",
+          "keywords": [
+            "tx complete",
+            "hvn",
+            "连续发送",
+            "堆积",
+            "流控",
+            "断开"
+          ]
+        },
+        {
+          "id": "ble-spp-confusion",
+          "title": "经典蓝牙 SPP 与 BLE 是两个东西",
+          "check": "HC-05/06 走经典蓝牙 SPP（串口透传，无 MTU/连接间隔概念）；BLE 走 GATT（service/characteristic）；手机 App 也分两种——互相连不上不是故障是协议不同",
+          "verdict": "『BLE App 连不上 HC-05』= 拿 BLE 工具连经典蓝牙；排查先分清协议族再动手",
+          "both_sides": "两侧确认协议族（SPP 透传 vs GATT 服务表）与对应工具",
+          "source": "CSDN 博客 164965034 / 99373643（HC-05 连接排查）；Nordic 文档 BLE/SPP 对比",
+          "keywords": [
+            "spp",
+            "gatt",
+            "经典蓝牙",
+            "hc05",
+            "hc06",
+            "ble",
+            "协议族"
+          ]
+        },
+        {
+          "id": "ble-hc05-props",
+          "title": "HC-05 主从配对三要素",
+          "check": "两块 HC-05 互联：① ROLE 一主一从（AT+ROLE=1/0）② 密码一致（AT+PSWD，默认 1234/0000，二手模块常被改）③ 主机 BIND 地址=从机真实 ADDR（AT+ADDR? 查询，冒号换逗号格式）；改完断电重启生效",
+          "verdict": "『两个 HC-05 怎么都连不上』按三要素逐个核：BIND 地址格式错（冒号没换逗号）、密码不一致、没 INIT SPP（AT+INIT）是三大根因",
+          "both_sides": "两侧各查 ROLE/PSWD/ADDR/BIND 四项；指示灯状态判连接（快闪搜索/双闪连上）",
+          "source": "ask.csdn 8651253 / 8978339；devpress.csdn 154281989（HC-05 主从配置）",
+          "keywords": [
+            "hc05",
+            "role",
+            "pswd",
+            "bind",
+            "addr",
+            "主从",
+            "配对码",
+            "互连"
+          ]
+        },
+        {
+          "id": "ble-hc05-power",
+          "title": "HC-05 供电与电平",
+          "check": "HC-05 工作峰值电流 40-50mA，从 MCU 3.3V 引脚直取电会电压跌落反复重启（症状：能搜到但配对就断）；IO 为 3.3V CMOS，5V MCU 直连 RXD 有损坏风险需分压",
+          "verdict": "『手机搜得到但一连就断』先查供电；『AT 无响应』查 KEY 引脚是否拉高进 AT 模式（此时波特率 38400）",
+          "both_sides": "量模块供电电压与电流；AT 模式与透传模式的波特率分别确认（38400 vs 9600）",
+          "source": "CSDN 博客 164965034（供电不足条款）；ask.csdn 8978339（电平匹配条款）",
+          "keywords": [
+            "hc05",
+            "供电",
+            "3.3v",
+            "5v",
+            "分压",
+            "重启",
+            "key",
+            "at模式"
+          ]
+        },
+        {
+          "id": "ble-provision-mode",
+          "title": "配网模式与广播方式",
+          "check": "配网走广播还是 GATT？SoftAP/ESP-Touch/HC-05 透传三选一；广播名须含可识别前缀（如 BLE_PROV_）并带 MAC 后 3 位做多设备区分；广播间隔与超时须写死（典型 1s 广播、30-60s 超时）",
+          "verdict": "『手机扫不到设备』= 设备没进配网模式 / 广播名没前缀 / 手机没开定位权限（iOS 必须开）——先查这三样，不是射频问题",
+          "both_sides": "手机端确认定位权限与扫描过滤策略；设备端确认是否真在广播（用手机 BLE 扫描工具看有没有该广播名）",
+          "source": "蓝牙 SIG GAP 广播规范；微信/支付宝小程序 BLE 配网接入文档（iOS 需定位权限）",
+          "keywords": [
+            "配网",
+            "广播",
+            "softap",
+            "扫描",
+            "过滤"
+          ]
+        },
+        {
+          "id": "ble-provision-timeout",
+          "title": "配网会话超时与重试",
+          "check": "配网连接建立后须有会话超时（典型 30-60s）；超时应主动断开并回到广播态；重连次数有上限，避免手机端反复连上把设备占死",
+          "verdict": "『配到一半就断开/连不上』= 会话超时太短或未回到广播态；『手机连上但设备不响应』= 没回读配网结果",
+          "both_sides": "抓包看断开时是谁先断（手机主动断=手机侧超时；设备主动断=设备侧会话超时）；确认超时后设备是否重新广播",
+          "source": "Nordic DevZone BLE 配网实践（连接超时与广播态恢复）",
+          "keywords": [
+            "超时",
+            "重试",
+            "会话",
+            "广播态"
+          ]
+        },
+        {
+          "id": "ble-provision-result-ack",
+          "title": "配网结果回传与确认",
+          "check": "配网数据下发后设备须回读校验（长度+CRC）并回 ACK/NAK；手机收到 NAK 应重发而非直接判失败；成功落盘（SSID/密码）后才停止广播",
+          "verdict": "『配网显示成功但连不上路由器』= 设备没回 ACK 或没落盘就断连；『偶尔成功偶尔失败』= CRC 校验缺失或未重传",
+          "both_sides": "手机端抓包确认是否收到 ACK；设备端确认凭据落盘后再回 ACK，顺序反了就会出现「成功但没生效」",
+          "source": "蓝牙 SIG GATT 服务规范；ESP-IDF Wi-Fi/BLE 配网示例（esp_ble_mesh 配网流程校验）",
+          "keywords": [
+            "ack",
+            "回读",
+            "crc",
+            "落盘",
+            "凭据"
+          ]
+        },
+        {
+          "id": "ble-provision-security",
+          "title": "配网凭证与绑定安全",
+          "check": "配网期间传密码须加密或至少限链路层加密；配网成功后设备须绑定（bonding）并拒绝陌生主机直连；量产固件须留配网入口的物理触发条件（按键/上电检测）",
+          "verdict": "『别人也能连上我的设备』= 未绑定/未限制配网入口；『配网后连不上』= 绑定信息与主机不匹配，需删绑定重配",
+          "both_sides": "用另一台手机尝试直连验证是否真的绑定；检查设备端配网入口的物理触发逻辑是否生效",
+          "source": "蓝牙 SIG Core 规范（配对与绑定）；蓝牙 SIG 2023 安全指南（配网阶段明文风险）",
+          "keywords": [
+            "绑定",
+            "bonding",
+            "加密",
+            "物理触发",
+            "量产"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mqtt-tcp",
+      "title": "MQTT 与 TCP 连接语义",
+      "source": "CSDN 博客 157764111 / 165722739 / 100310139；wmrh.cn 13768；dodatech MQTT QoS fix；error_codes/mqtt_rc.json 同源",
+      "items": [
+        {
+          "id": "mq-connack",
+          "title": "CONNACK 拒绝码定位",
+          "check": "CONNECT 被拒看 CONNACK 返回码：标识符冲突（ClientID 重复）换唯一 ID（MAC/SN）；凭证错查用户名密码；not authorized 查 ACL；客户端无响应/超时查 1883 端口与防火墙",
+          "verdict": "『连不上』三步：ping 通不通 → 端口开没开 → CONNACK 码说什么；错误码 mqtt_rc 表直译",
+          "both_sides": "broker 侧日志与设备侧返回码对照；两侧 ClientID 唯一性策略确认",
+          "source": "CSDN 博客 157764111（错误码 2/超时/断线表）；error_codes/mqtt_rc.json",
+          "keywords": [
+            "connack",
+            "clientid",
+            "拒绝",
+            "1883",
+            "防火墙",
+            "acl"
+          ]
+        },
+        {
+          "id": "mq-qos1-dup",
+          "title": "QoS 1 重复是特性不是 bug",
+          "check": "QoS 1 语义『至少一次』——PUBACK 丢失即重发，必然可能重复；去重在业务层做幂等（设备 ID+消息序号/设备侧时间戳）",
+          "verdict": "『收到两条相同数据』不是协议故障；用服务端接收时间做幂等键是错的，要用设备侧序号",
+          "both_sides": "两侧确认 QoS 等级与去重策略；broker 日志查同报文标识符多次发布",
+          "source": "CSDN 博客 165722739（QoS1 幂等键条款）；wmrh.cn 13768",
+          "keywords": [
+            "qos1",
+            "重复",
+            "puback",
+            "幂等",
+            "去重",
+            "至少一次"
+          ]
+        },
+        {
+          "id": "mq-qos0-loss",
+          "title": "QoS 0 丢消息是设计内行为",
+          "check": "QoS 0『至多一次』不保证送达；离线期间的 QoS0 消息直接消失，不存在补发；要离线补发必须 QoS>0 + 订阅 QoS>0 + 固定 ClientID + clean_session=false 四条同时满足",
+          "verdict": "『离线消息没收到』先查四条全不全；只改 QoS 不改 cleanSession 是高频半吊子修法",
+          "both_sides": "两侧 QoS/cleanSession/ClientID 三元组对照；broker 持久化开关确认",
+          "source": "bbs.csdn 100310139（离线消息三条件）；dodatech MQTT QoS fix（Fix 4/5）",
+          "keywords": [
+            "qos0",
+            "丢消息",
+            "离线",
+            "clean session",
+            "补发",
+            "持久化"
+          ]
+        },
+        {
+          "id": "mq-topic-match",
+          "title": "主题匹配与通配符",
+          "check": "订阅通配符：+ 单层、# 多层（含父层需显式）；$SYS 开头 # 匹配不到；重叠订阅（iot/# 与 iot/dev01/temp）broker 会各投一份 → 重复",
+          "verdict": "『订阅收不到』用 mosquitto_sub -t '#' -v 看消息落在哪个主题；『莫名重复』查订阅重叠",
+          "both_sides": "两侧主题树与通配符规则对照；发布/订阅 QoS 取较小值",
+          "source": "CSDN 博客 165722739（主题匹配三步）；bbs.csdn 100310139（通配符排查）",
+          "keywords": [
+            "主题",
+            "通配符",
+            "#",
+            "+",
+            "$sys",
+            "重叠",
+            "收不到",
+            "订阅",
+            "消息"
+          ]
+        },
+        {
+          "id": "mq-keepalive",
+          "title": "Keepalive 与服务端超时关系",
+          "check": "keepalive 间隔要与服务端超时配置匹配（服务端超时 ≥ keepalive×1.5）；心跳过小耗电、过大被踢",
+          "verdict": "『连上就断/闲时被踢』= keepalive 与服务端超时不匹配；休眠设备唤醒后先重连再发",
+          "both_sides": "两侧 keepalive 与超时配置对照；broker 日志看踢出原因",
+          "source": "CSDN 博客 157764111（心跳断线条款）",
+          "keywords": [
+            "keepalive",
+            "心跳",
+            "超时",
+            "被踢",
+            "断线"
+          ]
+        },
+        {
+          "id": "mq-tcp-module-state",
+          "title": "模组侧 TCP 状态解读（CLOSED/SEND FAIL）",
+          "check": "模组报 CLOSED = 连接已断（对端关/网络断/keepalive 超时）；SEND FAIL = 发送时连接已不在；no ip = 还没拿到 IP；出现这些状态后必须重走 QIOPEN/CIPSTART，不能直接发数据",
+          "verdict": "『模组报 CLOSED 后发数据全丢』= 状态机没重置；判『谁断的连』看 broker 日志有无对应 disconnect 记录",
+          "both_sides": "两侧连接状态机对 CLOSED/SEND FAIL 的处理都要有重连路径",
+          "source": "error_codes/at_common.json（CLOSED/SEND FAIL/no ip 条目）；ask.csdn 9535497",
+          "keywords": [
+            "closed",
+            "send fail",
+            "no ip",
+            "tcp",
+            "重连",
+            "状态机"
+          ]
+        },
+        {
+          "id": "mq-pkt-overrun",
+          "title": "发布返回码必须检查",
+          "check": "publish 返回码要查：paho rc=4 缓冲满、ESP_ERR_MQTT_NO_CONN 未连接；『静默失败』多为只判了空指针没判 rc",
+          "verdict": "『设备日志说发了但 broker 没收到』= 返回码没检查，实际发布失败",
+          "both_sides": "代码审查发布路径返回值处理；broker 日志对账",
+          "source": "bbs.csdn 100310139（返回码第一步）；wmrh.cn 13768（NO_CONN 静默失败）",
+          "keywords": [
+            "返回码",
+            "rc",
+            "缓冲满",
+            "静默",
+            "publish"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "can-bus",
+      "title": "CAN 位时序与总线语义",
+      "source": "imatrixsys.com CAN bit timing tutorial；moltbook.com 采样点案例；ask.csdn 9398637；51diantang CAN-FD 采样点；industrialmonitordirect.com CAN 帧结构",
+      "items": [
+        {
+          "id": "can-sample-point",
+          "title": "『同波特率』不等于『同位时序』",
+          "check": "两节点波特率相同但采样点不同（如 62.5% vs 87.5%）时，短线能跑、长线必错——传播延迟吃掉传播段；CiA 301 推荐 87.5%",
+          "verdict": "『台架没事上机就错帧』+ 终端电阻正常 = 采样点不一致；把采样点写进规格书放波特率旁边",
+          "both_sides": "两侧读位时序寄存器算采样点（(1+TSEG1)/(1+TSEG1+TSEG2)）；差异 >5% 必须对齐",
+          "source": "moltbook.com（MCP2515 8MHz 62.5% vs STM32 87.5% 实战案例）；imatrixsys.com（troubleshooting 表 1/2 行）",
+          "keywords": [
+            "采样点",
+            "位时序",
+            "87.5",
+            "长线",
+            "传播延迟",
+            "tseg"
+          ]
+        },
+        {
+          "id": "can-tq-count",
+          "title": "时间量子数与晶振频率",
+          "check": "位时间 TQ 数受晶振限制：8MHz 晶振跑 500kbps 最多 8 TQ（采样点难调准）；16MHz 才有 16 TQ 的调整余地；SJW 补偿晶振偏差",
+          "verdict": "『怎么调采样点都到不了 87.5%』= TQ 数不够，换晶振而不是硬凑分频",
+          "both_sides": "两侧晶振频率与 TQ 分配表对照；混装总线选高 TQ 方案",
+          "source": "moltbook.com（8MHz→16MHz 换晶振案例）",
+          "keywords": [
+            "tq",
+            "时间量子",
+            "晶振",
+            "8mhz",
+            "16mhz",
+            "sjw"
+          ]
+        },
+        {
+          "id": "can-error-counter",
+          "title": "TEC/REC 计数器读法",
+          "check": "TEC（发送错误计数）/REC（接收错误计数）>128 进 error passive、TEC>256 进 bus-off；bus-off 恢复需 128×11 个隐性位；先看计数器再判断错在哪边",
+          "verdict": "『某节点反复 bus-off』= 该节点持续发错误（物理层故障/位时序错）；『整个总线被拖死』= error active 节点在发主动错误标志",
+          "both_sides": "定期读两侧 TEC/REC 曲线定位开始漂移的时刻与节点",
+          "source": "imatrixsys.com（fault confinement 章节/troubleshooting 表 3/4/6 行）",
+          "keywords": [
+            "tec",
+            "rec",
+            "bus off",
+            "error passive",
+            "计数器",
+            "恢复"
+          ]
+        },
+        {
+          "id": "can-fd-same-sp",
+          "title": "CAN-FD 采样点必须严格一致",
+          "check": "CAN-FD 数据相位速率翻转发在 BRS 位采样点发生——各节点采样点必须完全相同（经典 CAN 容许范围，FD 不容许）；接收侧采样点 >85% 会错过 BRS 位",
+          "verdict": "『FD 模式 BRS 位读错/数据相位 CRC 错』= 采样点不一致；示波器可直接量出 FD 采样点位置",
+          "both_sides": "两侧 FD 采样点逐点核对；TDC（收发器延迟补偿）配置核对",
+          "source": "51diantang（CAN-FD 采样点 BRS 条款）；imatrixsys.com（troubleshooting 表 5 行）",
+          "keywords": [
+            "can fd",
+            "brs",
+            "采样点",
+            "数据相位",
+            "tdc",
+            "严格一致"
+          ]
+        },
+        {
+          "id": "can-dlc-byteorder",
+          "title": "DLC 与信号字节序（Intel/Motorola）",
+          "check": "帧收得到但数据整体错位 → 发送方 DLC 错或信号字节序约定错；CANopen/J1939 默认 Motorola（大端在前），Intel 序则相反",
+          "verdict": "『数据偏移一个字节/信号值不对』先对 DLC 再对字节序，别急着怀疑物理层",
+          "both_sides": "用分析仪抓原始帧逐字节对照 DBC 定义",
+          "source": "industrialmonitordirect.com CAN 帧结构（DLC/字节序条款）",
+          "keywords": [
+            "dlc",
+            "intel",
+            "motorola",
+            "信号",
+            "dbc",
+            "偏移"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "i2c-spi",
+      "title": "I2C/SPI 地址与读写语义",
+      "source": "ST 社区 I2C 地址帖（0x52/0x29）；CSDN 博客 165118005（BH1750 五坑）；controllerstech.com I2C tutorial；electricalflux.com 地址移位案例",
+      "items": [
+        {
+          "id": "i2c-addr-7bit",
+          "title": "I2C 地址 7 位 vs 8 位",
+          "check": "手册给 0x52 可能是 7 位地址（0x29 左移+读写位）也可能是写地址——『一半数据手册写 7 位地址，另一半写写地址』；HAL 库 API 一般要 7 位（内部左移），裸机寄存器常要 8 位",
+          "verdict": "『地址明明对就是不通』= 7/8 位混淆（0x29 vs 0x52/0x53、0x23 vs 0x46）；『AN5000 差 0x80』同理；『amazingly common mistake』（ST 官方原话）",
+          "both_sides": "扫描总线看实际 ACK 的地址；两侧库的地址约定（是否左移）逐个确认",
+          "source": "ST 社区（ToF 0x52/0x29 帖）；electricalflux.com（0x76 移位案例）；CSDN 博客 165118005",
+          "keywords": [
+            "i2c",
+            "地址",
+            "7位",
+            "8位",
+            "0x29",
+            "0x52",
+            "左移",
+            "读写位"
+          ]
+        },
+        {
+          "id": "i2c-addr-pin",
+          "title": "地址引脚接法与默认地址",
+          "check": "ADDR/A0-A2 引脚接法决定从机地址（如 BH1750 ADDR 接地 0x23/接 VCC 0x5C——写地址 0x46/0xB8 视库约定）；换模块先查引脚",
+          "verdict": "『换了个厂家模块就不通』= 默认地址不同；两设备同地址冲突用地址引脚或 TCA9548A 多路器",
+          "both_sides": "两侧地址表对照引脚接法；扫描确认",
+          "source": "CSDN 博客 165118005（ADDR 引脚条款）；controllerstech.com（同地址处理）",
+          "keywords": [
+            "addr",
+            "a0",
+            "地址引脚",
+            "冲突",
+            "tca9548a",
+            "默认地址"
+          ]
+        },
+        {
+          "id": "i2c-pullup-count",
+          "title": "上拉电阻数量与总线负载",
+          "check": "总线上只能一组有效上拉；多个模块各自带上拉并联 → 等效阻值过小 → 高电平拉不起来/驱动过载",
+          "verdict": "『插上某模块整条总线都不稳』= 上拉叠加；逐个摘模块定位",
+          "both_sides": "原理图数上拉个数；示波器看上升沿",
+          "source": "controllerstech.com（multiple pull-ups 条款）",
+          "keywords": [
+            "上拉",
+            "并联",
+            "总线负载",
+            "上升沿"
+          ]
+        },
+        {
+          "id": "spi-mode-phase",
+          "title": "SPI 模式（CPOL/CPHA）四象限",
+          "check": "SPI 四种模式必须主从一致：CPOL（空闲电平）×CPHA（采样边沿）；同一器件手册给的模式号与库实现要核对",
+          "verdict": "『读出的数据全错但移位正常』/『错位半字节』= 模式不匹配；抓 MOSI/MISO/SCLK 三线对时序",
+          "both_sides": "两侧模式号与手册对照；示波器看第一个时钟边沿采样点",
+          "source": "controllerstech.com SPI 教程；mcu-debug-mcp peripheral-pitfalls SPI 章",
+          "keywords": [
+            "spi",
+            "cpol",
+            "cpha",
+            "模式",
+            "采样边沿",
+            "mode0",
+            "mode3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ota-link",
+      "title": "OTA 升级链路报文",
+      "source": "embedded-ota-toolkit 资产（CRC/镜像头/分区）；Nordic DevZone DFU 实践；师兄 NRF52840 双通道升级实践",
+      "items": [
+        {
+          "id": "ota-pkt-crc",
+          "title": "升级包校验分层",
+          "check": "包级 CRC（整包完整性）与帧级校验（每包传输校验）是两层，都要有；整包 CRC 在写入前验，帧级校验在接收时逐包验",
+          "verdict": "『升级到一半失败』= 只有一层校验或校验时机错（写完才验整包，坏包已写入）",
+          "both_sides": "两侧核对：帧校验算法/整包 CRC 位置/验过的包是否标记",
+          "source": "embedded-ota-toolkit ota_tool.py（CRC32/CRC16 计算）",
+          "keywords": [
+            "ota",
+            "crc",
+            "包校验",
+            "帧校验",
+            "两层"
+          ]
+        },
+        {
+          "id": "ota-resume-seq",
+          "title": "断点续传的包序号",
+          "check": "续传必须带包序号（或偏移量），接收端按序号去重与排序；序号回绕/重传乱序要处理；续传起点要与已写入偏移严格对齐",
+          "verdict": "『断点续传后固件跑飞』= 序号乱序没去重，部分包写了两次/漏写；对齐偏差会让整包 CRC 过但内容错位",
+          "both_sides": "两侧核对：序号字段宽度/起点语义（0 基 1 基）/重传请求机制",
+          "source": "embedded-ota-toolkit（断点续传规则）；师兄 NRF52840 双通道升级实践",
+          "keywords": [
+            "断点续传",
+            "序号",
+            "偏移",
+            "对齐",
+            "重传",
+            "乱序"
+          ]
+        },
+        {
+          "id": "ota-ack-window",
+          "title": "应答与滑窗节奏",
+          "check": "每包应答（stop-and-wait）或滑窗深度要两侧一致；应答超时与重试次数要定义；串口/无线链路误码率不同时窗口与超时要分开调",
+          "verdict": "『无线升级偶发卡死』= 超时太短（链路延迟抖动）；『升级太慢』= stop-and-wait 没滑窗",
+          "both_sides": "两侧窗口深度/超时值/重试上限对照；弱链路实测调参",
+          "source": "师兄 NRF52840 BLE/UART 双通道升级链路设计实践",
+          "keywords": [
+            "滑窗",
+            "应答",
+            "超时",
+            "重试",
+            "stop and wait",
+            "节奏"
+          ]
+        },
+        {
+          "id": "ota-mirror-header",
+          "title": "镜像头与版本字段",
+          "check": "镜像头（magic/版本/长度/CRC）在打包时生成，bootloader 按头校验；头格式字段顺序与字节序两侧（打包工具 vs bootloader）必须同一份定义",
+          "verdict": "『打包的包 bootloader 不认』= 头格式两端版本不一致；『版本号乱』= 字段字节序没约定",
+          "both_sides": "用 ota_tool.py 生成的 .h 与 bootloader 侧解析代码逐字段对照",
+          "source": "embedded-ota-toolkit ota_tool.py（64 字节镜像头生成与分区表 .h）",
+          "keywords": [
+            "镜像头",
+            "magic",
+            "版本",
+            "bootloader",
+            "分区表",
+            "字段序"
+          ]
+        }
+      ]
+    }
+  ]
+}

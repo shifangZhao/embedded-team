@@ -1,0 +1,47 @@
+{
+  "name": "embedded-team",
+  "displayName": "嵌入式开发团队",
+  "version": "0.3.0",
+  "description": "A self-contained embedded engineering team: a seven-step router with four tool-backed experts (firmware, protocol, motor control, hardware) and 19 offline toolkits.",
+  "descriptionZh": "自包含的嵌入式开发团队：七步路由流程 + 四位带离线工具的专家（固件/协议/电机控制/硬件），内置 19 个工具技能。",
+  "author": {
+    "name": "shifangZhao"
+  },
+  "keywords": [
+    "qoder-plugin",
+    "embedded",
+    "firmware",
+    "hardware",
+    "motor-control",
+    "protocol",
+    "workflow"
+  ],
+  "skills": [
+    "./skills/embedded-team",
+    "./skills/embedded-code-generator",
+    "./skills/embedded-code-reviewer",
+    "./skills/embedded-debug-trees",
+    "./skills/embedded-driver-templates",
+    "./skills/embedded-firmware-size",
+    "./skills/embedded-foc-diagnose",
+    "./skills/embedded-ota-toolkit",
+    "./skills/embedded-peripheral-pitfalls",
+    "./skills/embedded-protocol-consistency",
+    "./skills/embedded-protocol-parser",
+    "./skills/embedded-register-lookup",
+    "./skills/embedded-register-verify",
+    "./skills/embedded-timing-calc",
+    "./skills/hw-calc",
+    "./skills/hw-component-lib",
+    "./skills/hw-pcb-review",
+    "./skills/hw-review-checklist",
+    "./skills/motor-pid-tuner",
+    "./skills/schematic-reader"
+  ],
+  "agents": [
+    "./adapters/qoder/agents/embedded-firmware-dev-expert.md",
+    "./adapters/qoder/agents/embedded-protocol-expert.md",
+    "./adapters/qoder/agents/motor-control-expert.md",
+    "./adapters/qoder/agents/hardware-design-expert.md"
+  ]
+}

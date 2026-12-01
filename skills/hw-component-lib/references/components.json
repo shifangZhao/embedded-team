@@ -1,0 +1,277 @@
+{
+  "version": "1.0.0",
+  "updated": "2026-10-22",
+  "note": "器件选型库首版：嵌入式常用 MCU/传感器/收发器，按接口/关键参数条目化，供选型与替代评估查询。每条 = mpn/类别/关键参数/典型应用/替代候选/注意点。替代判定三步：引脚兼容→参数覆盖→软件影响。 价格字段说明：price_tier 为五档（empty/low/mid/high/premium，单件散新批价口径的 RMB 粗档），仅用于选型时成本档位感知，不构成报价——实际以商城实时价为准。",
+  "parts": [
+    {
+      "id": "mcu-st",
+      "name": "MCU（STM32 主流系列）",
+      "items": [
+        {
+          "mpn": "STM32F103C8T6",
+          "params": "Cortex-M3 72MHz / 64KB Flash / 20KB RAM / LQFP48 / 2×SPI+2×I2C+3×USART+1×CAN+1×USB FS",
+          "apps": "入门通用控制、教学板、简单网关",
+          "alts": [
+            "GD32F103C8T6（引脚兼容，主频 108MHz，flash 等待周期不同）",
+            "CH32F103C8T6（引脚兼容，外设寄存器近似，USB 有差异）",
+            "AT32F103C8T6（引脚兼容）"
+          ],
+          "notes": "国产替代引脚级兼容已成惯例，但 USB/CAN 外设寄存器有差异，迁移必测；克隆片早期批次有 flash 等待不兼容坑",
+          "price_tier": "low",
+          "price_note": "个位数~十元档（国产克隆可比其低 30-50%）"
+        },
+        {
+          "mpn": "STM32F407VGT6",
+          "params": "Cortex-M4F 168MHz / 1MB Flash / 192KB RAM / LQFP100 / 3×SPI+3×I2C+4×USART+2×CAN+USB FS+HS、Ethernet MAC、DCMI",
+          "apps": "电机控制、带显示的中型 HMI、以太网网关",
+          "alts": [
+            "GD32F407VGT6（引脚兼容）",
+            "STM32F417VG（带 AES 加密，其余同）"
+          ],
+          "notes": "以太网 MAC 无 PHY，外挂 PHY（LAN8720）时 RMII 50MHz 时钟链是高频翻车点",
+          "price_tier": "mid",
+          "price_note": "数十元档"
+        },
+        {
+          "mpn": "STM32H563ZIT6",
+          "params": "Cortex-M33 250MHz / 2MB Flash / 640KB RAM / LQFP144 / 带 TrustZone、USB HS、ETH、CAN-FD×2、OctoSPI",
+          "apps": "高性能网关、安全启动、USB HS 设备",
+          "alts": [
+            "STM32H562（无加密）",
+            "GD32H759（近似档次）"
+          ],
+          "notes": "H5 的 HAL 库与 F4 差异大（LL 化）；TrustZone 配置错误表现为 HardFault 而非外设失效",
+          "price_tier": "mid",
+          "price_note": "数十元档（主控级器件）"
+        },
+        {
+          "mpn": "STM32G071KBT6",
+          "params": "Cortex-M0+ 64MHz / 128KB Flash / 36KB RAM / LQFP32 / 2×SPI+2×I2C+4×USART+1×CAN-FD",
+          "apps": "低成本传感节点、小型电源辅助控制",
+          "alts": [
+            "STM32G030（降配 Flash）",
+            "GD32E501？不，GD32G0/GD32C0 引脚兼容"
+          ],
+          "notes": "G0 的 CAN-FD 外设寄存器与 F4 bxCAN 完全不同（FDCAN IP），代码不可直接迁移",
+          "price_tier": "mid",
+          "price_note": "数十元档（主控级器件）"
+        }
+      ]
+    },
+    {
+      "id": "mcu-wireless",
+      "name": "MCU（无线 SoC）",
+      "items": [
+        {
+          "mpn": "nRF52840",
+          "params": "Cortex-M4F 64MHz / 1MB Flash / 256KB RAM / BLE 5.4 + 802.15.4 + NFC / USB 设备 / QSPI / aQFN73 或 QFN48",
+          "apps": "BLE 外设/中央、Thread/Matter、BLE 键鼠手套类 HID",
+          "alts": [
+            "nRF52833（512KB，无 USB）",
+            "nRF52832（无 USB/NFC，QFN48 便宜）"
+          ],
+          "notes": "SDK 选型先定（Nordic SDK13+/Zephyr/ESP-IDF 风格差异大）；DFU OTA 走 Secure DFU 需签名密钥管理",
+          "price_tier": "low",
+          "price_note": "个位数~十元档（通信器件）"
+        },
+        {
+          "mpn": "ESP32-S3",
+          "params": "Xtensa LX7 双核 240MHz / 512KB SRAM + 外挂 PSRAM / Wi-Fi 4 + BLE 5 / USB OTG / 45× GPIO",
+          "apps": "带屏联网设备、语音前端、AI 边缘推理（ESP-DL）",
+          "alts": [
+            "ESP32-S2（单核无 BLE）",
+            "ESP32-C6（RISC-V + Wi-Fi 6 + Zigbee/Thread）"
+          ],
+          "notes": "GPIO34-39 仅输入（S2/S3 老 ESP32 同）；strapping 脚（GPIO0/3/45/46）上电电平决定启动模式，外围不能乱挂",
+          "price_tier": "low",
+          "price_note": "个位数~十元档（通信器件）"
+        }
+      ]
+    },
+    {
+      "id": "imu-sensor",
+      "name": "IMU / 运动传感器",
+      "items": [
+        {
+          "mpn": "BNO080",
+          "params": "9 轴融合（片内 ARM Cortex-M0+ 跑 SH-2 协议）/ I2C 400kHz 或 SPI 3MHz / 四元数直接输出 / 3.3V / QFN24",
+          "apps": "姿态解算免算法（手套、云台、机器人朝向）",
+          "alts": [
+            "BNO085（同封装，改善校准）",
+            "BNO055（前代，I2C，融合算法弱些但便宜）",
+            "LSM6DS3+AK8963 自融合（要自己写算法）"
+          ],
+          "notes": "PS0/PS1 脚决定接口协议（I2C/SPI/UART），原理图必须接固定电平不能悬空；唤醒脚 INT 高电平脉冲；上电后需等待 200ms 再初始化",
+          "price_tier": "mid",
+          "price_note": "数十元档（主控级器件）"
+        },
+        {
+          "mpn": "LSM6DS3TR-C",
+          "params": "6 轴（加速度+陀螺）/ I2C 400kHz 或 SPI 10MHz / 1.71-3.6V / FIFO 4KB / LGA-14",
+          "apps": "低功耗运动检测、计步、跌落检测",
+          "alts": [
+            "LSM6DSO（更省电、MLC 机器学习核）",
+            "ICM-42688-P（性能档）"
+          ],
+          "notes": "ST 系 IMU 的 WHO_AM_I 地址易混（0x6A/0x6B）；SDO/SA0 脚接地=0x6A",
+          "price_tier": "mid",
+          "price_note": "数十元档（IMU 惯性器件）"
+        }
+      ]
+    },
+    {
+      "id": "transceiver",
+      "name": "收发器（CAN / RS485 / USB）",
+      "items": [
+        {
+          "mpn": "TJA1051T/3",
+          "params": "高速 CAN 收发器 5Mbps / 5V 供电 / RX/TX 与 3.3V MCU 兼容（I/O level 2.7-5.5V 适配）/ SO8",
+          "apps": "经典 CAN 2.0B 物理层",
+          "alts": [
+            "SN65HVD230（3.3V 供电直挂）",
+            "TJA1042T/3",
+            "SIT1051（国产替代）"
+          ],
+          "notes": "5V 供电版本 S 脚接 GND 高速模式；3.3V MCU 直连时确认收发器 IO 耐受（TJA1051/3 版本带 IO 适配，普通版要电平转换）",
+          "price_tier": "mid",
+          "price_note": "数十元档（主控级器件）"
+        },
+        {
+          "mpn": "TJA1462AT/0",
+          "params": "CAN FD 收发器 8Mbps / 5V / 带唤醒与部分网络支持 / SO8",
+          "apps": "CAN-FD 节点、车载网络",
+          "alts": [
+            "MCP2562FD",
+            "SN65HVD251 替代档"
+          ],
+          "notes": "CAN-FD 收发器才能跑 >2Mbps 数据段；经典 CAN 项目用 FD 收发器没问题（向下兼容），反之不行",
+          "price_tier": "mid",
+          "price_note": "数十元档（主控级器件）"
+        },
+        {
+          "mpn": "MAX3485ESA",
+          "params": "RS485/RS422 收发器 10Mbps / 3.3V 供电 / 半双工 / SO8 / fail-safe 需外置偏置",
+          "apps": "工业现场总线",
+          "alts": [
+            "MAX3488（全双工）",
+            "SP3485",
+            "SN65HVD75（带 true fail-safe 免偏置）"
+          ],
+          "notes": "MAX3485 无内置失效保护，A 上拉 B 下拉偏置电阻必备（典型 560Ω×2 + 120Ω 端接匹配）；RE/DE 并联时半双工自动方向",
+          "price_tier": "mid",
+          "price_note": "数十元档（主控级器件）"
+        },
+        {
+          "mpn": "CH340N",
+          "params": "USB 转 UART / 3.3V 或 5V / SOP-8 / 最高 2Mbps",
+          "apps": "调试串口桥",
+          "alts": [
+            "CP2102N（QFN28，带硬件流控）",
+            "FT232RL（贵，驱动广）"
+          ],
+          "notes": "CH340 Windows 10+ 免驱；TX/RX 交叉接 MCU（USB 侧 TX 出去接 MCU RX）",
+          "price_tier": "mid",
+          "price_note": "数十元档（主控级器件）"
+        }
+      ]
+    },
+    {
+      "id": "power-ic",
+      "name": "电源芯片（LDO / DCDC）",
+      "items": [
+        {
+          "mpn": "AMS1117-3.3",
+          "params": "LDO 3.3V / 1A / 压差典型 1.1V / SOT-223 / 需输出电容 ≥22µF 钽或 10µF 陶瓷（稳定性差）",
+          "apps": "5V→3.3V 简单降压",
+          "alts": [
+            "ME6211（低静态电流，500mA）",
+            "RT9013",
+            "TLV1117LV（低压差版）"
+          ],
+          "notes": "压差 1.1V 意味着 3.7V 锂电满电 4.2V 时勉强可用但发热大；输出电容 ESR 敏感，陶瓷电容需加 1Ω 串联电阻或换新型号",
+          "price_tier": "mid",
+          "price_note": "数十元档（主控级器件）"
+        },
+        {
+          "mpn": "TLV62569DBV",
+          "params": "同步降压 DCDC 2A / 2.5-5.5V 输入 / 1.5MHz / SOT23-5 / 效率 ~93%",
+          "apps": "电池供电高效降压",
+          "alts": [
+            "TPS62203",
+            "SY8008（国产）",
+            "MP2359"
+          ],
+          "notes": "电感选型跟开关频率走（1.5MHz 用 2.2µH）；反馈电阻分压比按 FB 基准 0.6V 核；布局：输入电容-芯片-电感回路面积最小",
+          "price_tier": "mid",
+          "price_note": "数十元档（主控级器件）"
+        }
+      ]
+    },
+    {
+      "id": "esd-tvs",
+      "name": "ESD 保护（TVS）",
+      "items": [
+        {
+          "mpn": "USBLC6-2SC6",
+          "params": "USB ESD 保护双通道 / 5V 工作电压（VBUS 兼容）/ SOT23-6 / 极低结电容 0.6pF",
+          "apps": "USB 2.0 DP/DM 保护",
+          "alts": [
+            "TPD2E001（TI）",
+            "PESD2USB3（更高速率）"
+          ],
+          "notes": "结电容 >1pF 开始影响 USB 眼图；放在连接器最近处",
+          "price_tier": "low",
+          "price_note": "个位数~十元档（通信器件）"
+        },
+        {
+          "mpn": "PESD1CAN",
+          "params": "CAN 总线 ESD 保护双通道 / 24V 反向截止电压（覆盖 12V/24V 瞬态）/ SOT23",
+          "apps": "CANH/CANL 保护",
+          "alts": [
+            "NUP2105L",
+            "SM712（不对称 12/24V 总线）"
+          ],
+          "notes": "CAN 共模电压范围 -2V~+16V（ISO 11898），TVS 击穿电压必须高于 16V 不误钳位",
+          "price_tier": "empty",
+          "price_note": "元以内档（保护器件单价极低）"
+        }
+      ]
+    }
+  ],
+  "lifecycle_dimensions": {
+    "note": "本库只收录电气与功能参数；库存/交期/停产属时效性商务数据，**不内置**（会过期，编造即失真）。替代评估时按下表必查并注明数据来源与查询日期。",
+    "dimensions": [
+      {
+        "key": "lifecycle",
+        "label": "生命周期状态",
+        "ask": "厂商官网产品页的 Lifecycle 字段（Active / NRND / EOL / Obsolete）",
+        "rule": "EOL/Obsolete 器件不得作为新设计首选；替代时优先同厂商同系列在售型号；NRND 需确认是否有停产通知与最后订购日"
+      },
+      {
+        "key": "stock",
+        "label": "库存与交期",
+        "ask": "授权分销商（ DigiKey / Mouser / 立创商城 / 贸泽 ）实时库存与 Factory Lead Time",
+        "rule": "库存为 0 且 Lead Time 超项目窗口时，要么换料（须重走引脚兼容+参数覆盖两步）要么提前下单锁料；写明查询日期与来源链接"
+      },
+      {
+        "key": "pb",
+        "label": "生命周期与订单信息",
+        "ask": "厂商 Product Change Notification (PCN) 与 EOL/PCN 公告页",
+        "rule": "已发布 PCN 的型号须评估变更影响（封装/引脚/材料/固件兼容）；这是'同型号不可直接换'的常见原因"
+      },
+      {
+        "key": "moq_pack",
+        "label": "起订量与包装",
+        "ask": "分销商 Minimum Order Quantity 与包装形式（卷带/托盘/管装）",
+        "rule": "小批量试产时 MOQ 超需求会推高单板成本；需说明可否接受散装或拆零"
+      },
+      {
+        "key": "compliance",
+        "label": "合规与认证状态",
+        "ask": "RoHS/REACH 声明、厂商产品合规页；车规/医疗类还需 AEC-Q100 / ISO 13485 相关声明",
+        "rule": "出口或特定行业有强制合规要求时，先确认合规状态再谈价格与交期"
+      }
+    ],
+    "output_rule": "替代评估报告里，商务与生命周期维度必须以「待查（来源：X，查询日期 Y）」形式列出，不以估计值充当事实；无外部数据时明确写『库存/交期需查分销商实时数据』，不猜。"
+  }
+}
